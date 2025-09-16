@@ -1,4 +1,5 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
+import { useEffect } from "react";
 import App from "../App.jsx";
 import StoreDetail from "../pages/StoreDetail/StoreDetail.jsx";
 import Store from "../pages/Store.jsx";
@@ -7,14 +8,20 @@ import About from "../pages/AboutUs.jsx";
 import Contact from "../pages/ContactUs.jsx";
 import Navbar from "../Components/Navbar.jsx";
 import Footer from "../Components/Footer.jsx";
-import JobBrowser from "../Components/JobBrowser.jsx";
+import UserRegistration from "../pages/UserRegistration.jsx";
+import Jobs from "../pages/Jobs.jsx";
 
+function Layout() {
+  const location = useLocation();
 
-export default function AppRoutes() {
+  // 👇 Auto scroll to top on every route change
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [location.pathname]);
+
   return (
-    <BrowserRouter>
-    <Navbar />
-  
+    <>
+      <Navbar />
       <Routes>
         <Route path="/" element={<App />} />
         <Route path="/storedetails/:id" element={<StoreDetail />} />
@@ -22,9 +29,20 @@ export default function AppRoutes() {
         <Route path="/offer" element={<Offer />} />
         <Route path="/aboutus" element={<About />} />
         <Route path="/contactus" element={<Contact />} />
-        <Route path="/jobs" element={<JobBrowser />} />
+        <Route path="/jobs" element={<Jobs />} />
+        <Route path="/register" element={<UserRegistration />} />
       </Routes>
-      <Footer />
+
+      {/* Hide footer on /register */}
+      {location.pathname !== "/register" && <Footer />}
+    </>
+  );
+}
+
+export default function AppRoutes() {
+  return (
+    <BrowserRouter>
+      <Layout />
     </BrowserRouter>
   );
 }

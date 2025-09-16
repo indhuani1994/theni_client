@@ -13,6 +13,8 @@ import TestimonialCarousel from './Components/TestimonialCarousel';
 import GetInTouch from './Components/GetInTouch';
 import StayUpdated from './Components/StayUpdated';
 import JobBrowser from './Components/JobBrowser';
+import Strap from './Components/Strap';
+import LogoMarqueeWithHeading from './Components/LogoMarqueeWithHeading';
 
 
 
@@ -30,11 +32,15 @@ const App = () => {
       <Carousel item={details.ads }/>
       <Hero item={details.ads}/>
       <CouponFilter coupons={details.coupons}/>
-      
+       <Strap/>
         <BrowseStores />
+        <Strap />
+         
         <JobBrowser />
         <TopOffersMarquee/>
         <TestimonialCarousel />
+        <LogoMarqueeWithHeading />
+      
         <GetInTouch />
         <StayUpdated />
    

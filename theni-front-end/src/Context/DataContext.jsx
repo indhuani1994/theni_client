@@ -14,6 +14,7 @@ const DataContextProvider = ({ children }) => {
   const [reviews, setReviews] = useState(null);
   const [offers, setOffers] = useState(null);
 
+
   // 3. Fetch functions
   const fetchAds = async () => {
     try {

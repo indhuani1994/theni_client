@@ -5,13 +5,12 @@ import relativeTime from "dayjs/plugin/relativeTime";
 import duration from "dayjs/plugin/duration";
 import utc from "dayjs/plugin/utc";
 import timezone from "dayjs/plugin/timezone";
-import cancel from "../assets/cancel.png"
-import location from "../assets/location.png"
-import store from "../assets/store.png"
-import cate from "../assets/cate.png"
+import cancel from "../assets/cancel.png";
+import location from "../assets/location.png";
+import store from "../assets/store.png";
+import cate from "../assets/cate.png";
 import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
-
 
 dayjs.extend(relativeTime);
 dayjs.extend(duration);
@@ -26,10 +25,15 @@ const CouponFilter = () => {
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
   const [locationFilter, setLocationFilter] = useState("");
-  const [planFilter, setPlanFilter] = useState("");
+  const [storeFilter, setStoreFilter] = useState(""); // Replace planFilter with storeFilter
   const [isLoading, setIsLoading] = useState(true);
   const [selectedCoupon, setSelectedCoupon] = useState(null);
-  const [currentTime, setCurrentTime] = useState(dayjs()); // For real-time updates
+  const [currentTime, setCurrentTime] = useState(dayjs());
+  const [showEmailModal, setShowEmailModal] = useState(false);
+  const [emailInput, setEmailInput] = useState("");
+  const [emailMessage, setEmailMessage] = useState("");
+  const [isEmailError, setIsEmailError] = useState(false);
+  const [isCheckingEmail, setIsCheckingEmail] = useState(false);
 
   // Update time every second for countdown
   useEffect(() => {
@@ -56,6 +60,9 @@ const CouponFilter = () => {
       });
   }, []);
 
+
+
+  // Filtering logic
   // Filtering logic
   const filterCoupons = () => {
     const now = dayjs();
@@ -80,25 +87,27 @@ const CouponFilter = () => {
           coupon.storeInfo?.location?.city?.toLowerCase().includes(locationFilter.toLowerCase()))
         : true;
 
-      const matchesPlan = planFilter
-        ? (coupon.plan || coupon.storeName?.plan || coupon.storeInfo?.plan) === planFilter
+      // ADD THIS CODE HERE:
+      const matchesStore = storeFilter
+        ? (coupon.storeName?.storeName || coupon.storeInfo?.storeName || "")
+          .toLowerCase()
+          .includes(storeFilter.toLowerCase())
         : true;
 
-      return !expired && matchesSearch && matchesCategory && matchesLocation && matchesPlan;
+      return !expired && matchesSearch && matchesCategory && matchesLocation && matchesStore;
     });
     setFilteredCoupons(filtered);
   };
 
-
   useEffect(() => {
     filterCoupons();
-  }, [search, categoryFilter, locationFilter, planFilter, coupons, currentTime]);
+  }, [search, categoryFilter, locationFilter, storeFilter, coupons, currentTime]); // Changed from planFilter to storeFilter
 
   const handleClearFilters = () => {
     setSearch("");
     setCategoryFilter("");
     setLocationFilter("");
-    setPlanFilter("");
+    setStoreFilter("");
   };
 
   const calculateExpiry = (date) => {
@@ -144,41 +153,153 @@ const CouponFilter = () => {
     ).filter(Boolean)
   )];
 
-  const plans = [...new Set(
+  const stores = [...new Set(
     coupons.map((c) =>
-      c.plan || c.storeName?.plan || c.storeInfo?.plan
+      c.storeName?.storeName || c.storeInfo?.storeName
     ).filter(Boolean)
-  )];
+  )].sort(); // Sort alphabetically
+
+  // const plans = [...new Set(
+  //   coupons.map((c) =>
+  //     c.plan || c.storeName?.plan || c.storeInfo?.plan
+  //   ).filter(Boolean)
+  // )];
+
+  const preloadImages = (coupon) => {
+    const imageUrls = [];
+
+    // Main poster image
+    if (coupon.addsPoster) {
+      imageUrls.push(`http://localhost:4000${coupon.addsPoster.replace(/\\/g, "/")}`);
+    }
+
+    // Additional image
+    if (coupon.image) {
+      imageUrls.push(`http://localhost:4000${coupon.image.replace(/\\/g, "/")}`);
+    }
+
+    // Watermark image
+    if (coupon.watermarkImage) {
+      imageUrls.push(`http://localhost:4000${coupon.watermarkImage.replace(/\\/g, "/")}`);
+    }
+
+    // Preload all images
+    return Promise.all(
+      imageUrls.map(url => {
+        return new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = resolve;
+          img.onerror = reject;
+          img.src = url;
+        });
+      })
+    );
+  };
+
 
   // Function to download coupon as PDF
-  const downloadAsPDF = (coupon) => {
-    const input = document.getElementById(`coupon-${coupon._id}`);
+  // Function to download coupon as PDF
+  const downloadAsPDF = async (coupon) => {
+    try {
+      await preloadImages(coupon);
+      const input = document.getElementById(`coupon-${coupon._id}`);
 
-    html2canvas(input, {
-      scale: 2,
-      useCORS: true,
-      logging: false,
-    }).then((canvas) => {
+      // Temporarily show and position the element for capture
+      const originalDisplay = input.style.display;
+      const originalPosition = input.style.position;
+      const originalLeft = input.style.left;
+
+      input.style.display = 'block';
+      input.style.position = 'absolute';
+      input.style.left = '-9999px';
+      input.style.top = '0';
+      input.style.width = '210mm'; // Match PDF width
+      input.style.background = 'white';
+      input.style.zIndex = '10000';
+
+      // Wait for the next tick to ensure DOM updates
+      await new Promise(resolve => setTimeout(resolve, 100));
+
+      const canvas = await html2canvas(input, {
+        scale: 2,
+        useCORS: true,
+        logging: true,
+        backgroundColor: '#ffffff',
+        allowTaint: false,
+        imageTimeout: 15000,
+        onclone: (clonedDoc) => {
+          // Ensure the image is visible and properly sized
+          const image = clonedDoc.querySelector('.pdf-coupon-image');
+          if (image) {
+            image.style.display = 'block';
+            image.style.maxWidth = '100%';
+            image.style.maxHeight = '100%';
+            image.style.objectFit = 'contain';
+          }
+        }
+      });
+
+      // Restore original styles
+      input.style.display = originalDisplay;
+      input.style.position = originalPosition;
+      input.style.left = originalLeft;
+      input.style.top = '';
+      input.style.width = '';
+      input.style.background = '';
+      input.style.zIndex = '';
+
       const imgData = canvas.toDataURL('image/png');
-      const pdf = new jsPDF('p', 'mm', 'a4');
-      const imgWidth = 190;
-      const pageHeight = 295;
-      const imgHeight = canvas.height * imgWidth / canvas.width;
-      let heightLeft = imgHeight;
-      let position = 5;
 
-      pdf.addImage(imgData, 'PNG', 10, position, imgWidth, imgHeight);
-      heightLeft -= pageHeight;
-
-      while (heightLeft >= 0) {
-        position = heightLeft - imgHeight;
-        pdf.addPage();
-        pdf.addImage(imgData, 'PNG', 10, position, imgWidth, imgHeight);
-        heightLeft -= pageHeight;
+      if (!imgData || imgData === 'data:,') {
+        throw new Error('Failed to capture image data');
       }
 
-      pdf.save(`${coupon.offerTitle.highlight}-coupon.pdf`);
-    });
+      const pdf = new jsPDF('p', 'mm', 'a4');
+      const imgWidth = 190;
+      const imgHeight = (canvas.height * imgWidth) / canvas.width;
+
+      pdf.addImage(imgData, 'PNG', 10, 10, imgWidth, imgHeight);
+      pdf.save(`${coupon.offerTitle?.highlight || 'coupon'}.pdf`);
+
+    } catch (error) {
+      console.error('PDF generation failed:', error);
+      // Fallback to simple image download
+      downloadImageDirectly(coupon);
+    }
+  };
+
+  const downloadImageDirectly = (coupon) => {
+    const imageUrl = `http://localhost:4000${coupon.image?.replace(/\\/g, "/")}`;
+
+    // Create a temporary link for download
+    const link = document.createElement('a');
+    link.href = imageUrl;
+    link.download = `${coupon.offerTitle?.highlight || 'coupon'}.jpg`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const createTextOnlyPDF = (coupon) => {
+    const pdf = new jsPDF();
+
+    pdf.setFontSize(20);
+    pdf.text('Exclusive Coupon', 105, 15, { align: 'center' });
+
+    pdf.setFontSize(16);
+    pdf.text(coupon.offerTitle?.highlight || 'Coupon', 105, 25, { align: 'center' });
+
+    pdf.setFontSize(12);
+    pdf.text(`Store: ${coupon.storeName?.storeName || coupon.storeInfo?.storeName}`, 20, 40);
+    pdf.text(`Code: ${coupon.couponCode}`, 20, 50);
+    pdf.text(`Expires: ${calculateExpiry(coupon.expiredDate)}`, 20, 60);
+    pdf.text(`Location: ${coupon.location?.city || 'N/A'}, ${coupon.location?.district || 'N/A'}`, 20, 70);
+
+    // Add terms and conditions with word wrap
+    const splitTerms = pdf.splitTextToSize(`Terms: ${coupon.termsAndCondition}`, 170);
+    pdf.text(splitTerms, 20, 80);
+
+    pdf.save(`${coupon.offerTitle?.highlight || 'coupon'}-text-version.pdf`);
   };
 
   // Function to share on WhatsApp
@@ -188,6 +309,59 @@ const CouponFilter = () => {
     window.open(url, "_blank");
   };
 
+  // Email verification functions
+  const checkEmailExists = async (email) => {
+    try {
+      const response = await fetch(`http://localhost:4000/api/users/check-email?email=${encodeURIComponent(email)}`);
+      const data = await response.json();
+      return data.exists;
+    } catch (error) {
+      console.error("Error checking email:", error);
+      return false;
+    }
+  };
+
+  const handleDownloadWithEmail = (coupon) => {
+    setSelectedCoupon(coupon);
+    setShowEmailModal(true);
+    setEmailInput("");
+    setEmailMessage("");
+    setIsEmailError(false);
+  };
+
+  const handleEmailSubmit = async () => {
+    if (!emailInput) {
+      setEmailMessage("Please enter your email address");
+      setIsEmailError(true);
+      return;
+    }
+
+    setIsCheckingEmail(true);
+    setEmailMessage("");
+
+    try {
+      const emailExists = await checkEmailExists(emailInput);
+
+      if (emailExists) {
+        setEmailMessage("Email verified! Downloading your coupon...");
+        setIsEmailError(false);
+
+        // Wait a moment then proceed with download
+        setTimeout(() => {
+          downloadAsPDF(selectedCoupon);
+          setShowEmailModal(false);
+        }, 1500);
+      } else {
+        setEmailMessage("Email not found. Please register to download coupons.");
+        setIsEmailError(true);
+      }
+    } catch (error) {
+      setEmailMessage("Error verifying email. Please try again.");
+      setIsEmailError(true);
+    } finally {
+      setIsCheckingEmail(false);
+    }
+  };
 
 
   return (
@@ -260,20 +434,18 @@ const CouponFilter = () => {
             </div>
 
             <div className="filter-group">
-              <label htmlFor="plan">Plan Type</label>
+              <label htmlFor="store">Store Name</label>
               <div className="select-container">
-                <i className="fas fa-crown"></i>
+                <i className="fas fa-store"></i>
                 <select
-                  id="plan"
-                  value={planFilter}
-                  onChange={(e) => setPlanFilter(e.target.value)}
+                  id="store"
+                  value={storeFilter}
+                  onChange={(e) => setStoreFilter(e.target.value)}
                   className="filter-select"
                 >
-                  <option value="">All Plans</option>
-                  {plans.map((p) => (
-                    <option key={p} value={p}>
-                      {p.charAt(0).toUpperCase() + p.slice(1)}
-                    </option>
+                  <option value="">All Stores</option>
+                  {stores.map((s) => (
+                    <option key={s} value={s}>{s}</option>
                   ))}
                 </select>
               </div>
@@ -294,6 +466,7 @@ const CouponFilter = () => {
           </div>
         )}
 
+
         {/* Coupons Grid */}
         {!isLoading && (
           <div className="coupon-grid">
@@ -307,21 +480,23 @@ const CouponFilter = () => {
                     {/* Card Image Section */}
                     <div className="flipkart-image-container">
                       <img
-                        src={`http://localhost:4000${coupon.image?.replace(/\\/g, "/")}`}
+                        src={`http://localhost:4000${coupon.addsPoster?.replace(/\\/g, "/")}`}
                         alt={coupon.offerTitle?.highlight}
-                        className="flipkart-coupon-image"
-                        onError={(e) =>
-                        (e.target.src =
-                          "https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?ixlib=rb-4.0.3&auto=format&fit=crop&w=500&q=80")
-                        }
+                        className="modal-coupon-image"
+                        onError={(e) => {
+                          e.target.src = "https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?ixlib=rb-4.0.3&auto=format&fit=crop&w=500&q=80";
+                          e.target.onerror = null; // Prevent infinite loop
+                        }}
+                        onLoad={(e) => {
+                          // Image loaded successfully
+                          console.log('Image loaded');
+                        }}
                       />
                       <div className="flipkart-badges">
-                        <span className={`flipkart-plan-badge plan-${(coupon.plan || coupon.storeName?.plan || 'basic').toLowerCase()}`}>
-                          {coupon.plan || coupon.storeName?.plan || 'Basic'}
+                        <span className={`flipkart-plan-badge plan-${(coupon.plan || coupon.storeInfo?.plan || 'basic').toLowerCase()}`}>
+                          {coupon.plan || coupon.storeInfo?.plan || 'Basic'}
                         </span>
                       </div>
-
-
                     </div>
 
                     {/* Card Content Section */}
@@ -368,7 +543,6 @@ const CouponFilter = () => {
                             </span>
                           </div>
                         </div>
-
                       </div>
 
                       <button
@@ -394,266 +568,211 @@ const CouponFilter = () => {
                 </button>
               </div>
             )}
-            {selectedCoupon && (
-              <div className="premium-modal-overlay" onClick={() => setSelectedCoupon(null)}>
-                <div className="premium-modal-content" onClick={(e) => e.stopPropagation()}>
-                  <div className="premium-modal-header">
-                    <span className="premium-close-btn" onClick={() => setSelectedCoupon(null)}>
-                      <i className="fas fa-times"><img src={cancel} alt="" srcset="" /></i>
-                    </span>
-                    <div className="modal-plan-badge">
-                      <span className={`premium-plan-badge plan-${(selectedCoupon.plan || selectedCoupon.storeName?.plan || 'basic').toLowerCase()}`}>
-                        <i className="fas fa-crown"></i>
-                        {selectedCoupon.plan || selectedCoupon.storeName?.plan || 'Basic'}
-                      </span>
-                    </div>
-                  </div>
+          </div>
+        )}
 
-                  <div className="premium-modal-image-container">
+        {/* Coupon Modal */}
+
+
+        {selectedCoupon && (
+          <div className="coupon-modal-overlay" onClick={() => setSelectedCoupon(null)}>
+            <div className="coupon-modal-content" onClick={(e) => e.stopPropagation()}>
+              {/* Hidden div for PDF generation */}
+              <div
+                id={`coupon-${selectedCoupon._id}`}
+                className="coupon-pdf-template"
+                style={{ display: "none" }}
+              >
+                <div className="pdf-content-container">
+                  <div className="pdf-image-container">
                     <img
                       src={`http://localhost:4000${selectedCoupon.image?.replace(/\\/g, "/")}`}
                       alt={selectedCoupon.offerTitle?.highlight}
-                      className="premium-modal-image"
-                      onError={(e) =>
-                      (e.target.src =
-                        "https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?ixlib=rb-4.0.3&auto=format&fit=crop&w=500&q=80")
-                      }
+                      className="pdf-coupon-image"
                     />
                   </div>
+                </div>
+              </div>
 
-                  <div className="premium-modal-body">
-                    <div className="premium-modal-title-section">
-                      <h2 className="premium-modal-highlight">{selectedCoupon.offerTitle?.highlight}</h2>
-                      {selectedCoupon.offerTitle?.normal && (
-                        <p className="premium-modal-subtitle">{selectedCoupon.offerTitle?.normal}</p>
-                      )}
-                    </div>
 
-                    <div className="premium-modal-details">
-                      <div className="premium-modal-detail">
-                        <div className="modal-detail-icon">
-                          <i className="fas fa-store"></i>
-                        </div>
-                        <div className="modal-detail-content">
-                          <span className="modal-detail-label">Store</span>
-                          <span className="modal-detail-value">{selectedCoupon.storeName?.storeName}</span>
-                        </div>
-                      </div>
+              {/* Modal Content */}
+              <div className="modal-header">
+                <button className="modal-close-btn" onClick={() => setSelectedCoupon(null)}>
+                  <img src={cancel} alt="Close" />
+                </button>
+                <div className="modal-badge">
+                  <span className={`plan-badge plan-${(selectedCoupon.plan || selectedCoupon.storeName?.plan || selectedCoupon.storeInfo?.plan || 'basic').toLowerCase()}`}>
+                    {selectedCoupon.plan || selectedCoupon.storeName?.plan || selectedCoupon.storeInfo?.plan || 'Basic'}
+                  </span>
+                </div>
+              </div>
 
-                      <div className="premium-modal-detail">
-                        <div className="modal-detail-icon">
-                          <i className="fas fa-map-marker-alt"></i>
-                        </div>
-                        <div className="modal-detail-content">
-                          <span className="modal-detail-label">Location</span>
-                          <span className="modal-detail-value">{selectedCoupon.location?.city}, {selectedCoupon.location?.district}</span>
-                        </div>
-                      </div>
-
-                      <div className="premium-modal-detail">
-                        <div className="modal-detail-icon">
-                          <i className="fas fa-tag"></i>
-                        </div>
-                        <div className="modal-detail-content">
-                          <span className="modal-detail-label">Category</span>
-                          <span className="modal-detail-value">{selectedCoupon.category}</span>
-                        </div>
-                      </div>
-
-                      <div className="premium-modal-detail">
-                        <div className="modal-detail-icon">
-                          <i className="fas fa-calendar-alt"></i>
-                        </div>
-                        <div className="modal-detail-content">
-                          <span className="modal-detail-label">Expires</span>
-                          <span className="modal-detail-value">{calculateExpiry(selectedCoupon.expiredDate)}</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="premium-modal-actions">
-                      <button
-                        className="premium-share-btn"
-                        onClick={() => {
-                          const text = `🎉 ${selectedCoupon.offerTitle?.highlight}\nStore: ${selectedCoupon.storeName?.storeName}\nLocation: ${selectedCoupon.location?.city}, ${selectedCoupon.location?.district}\nExpiry: ${calculateExpiry(selectedCoupon.expiredDate)}\ncoupon-code:${selectedCoupon.couponCode}`;
-                          const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
-                          window.open(url, "_blank");
-                        }}
-                      >
-                        <i className="fab fa-whatsapp"></i>
-                        <span>Share on WhatsApp</span>
-                      </button>
-
-                      <button
-                        className="premium-download-btn"
-                        onClick={() => {
-                          const link = document.createElement("a");
-                          link.href = `http://localhost:4000${selectedCoupon.image?.replace(/\\/g, "/")}`;
-                          link.download = "coupon.jpg";
-                          link.click();
-                        }}
-                      >
-                        <i className="fas fa-download"></i>
-                        <span>Download</span>
-                      </button>
+              <div className="modal-body">
+                <div className="modal-image-container">
+                  <img
+                    src={`http://localhost:4000${selectedCoupon.addsPoster?.replace(/\\/g, "/")}`}
+                    alt={selectedCoupon.offerTitle?.highlight}
+                    className="modal-coupon-image"
+                    onError={(e) =>
+                    (e.target.src =
+                      "https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?ixlib=rb-4.0.3&auto=format&fit=crop&w=500&q=80")
+                    }
+                  />
+                  <div className="image-overlay">
+                    <div className="coupon-code">
+                      Code: {selectedCoupon.couponCode}
                     </div>
                   </div>
                 </div>
-              </div>
-            )}
 
+                <div className="modal-details">
+                  <div className="offer-title">
+                    <h2>{selectedCoupon.offerTitle?.highlight}</h2>
+                    {selectedCoupon.offerTitle?.normal && (
+                      <p className="offer-subtitle">{selectedCoupon.offerTitle?.normal}</p>
+                    )}
+                  </div>
 
-            {/* Modal - content remains the same */}
-            {/* Coupon Modal */}
-            {selectedCoupon && (
-              <div className="coupon-modal-overlay" onClick={() => setSelectedCoupon(null)}>
-                <div className="coupon-modal-content" onClick={(e) => e.stopPropagation()}>
-                  {/* Hidden div for PDF generation */}
-                  <div id={`coupon-${selectedCoupon._id}`} className="coupon-pdf-template" style={{ display: 'none' }}>
-                    <div className="pdf-header">
-                      <h2>Exclusive Coupon</h2>
-                      <div className="pdf-expiry">
-                        Expires: {calculateExpiry(selectedCoupon.expiredDate)}
+                  <div className="detail-grid">
+                    <div className="detail-item">
+                      <div className="detail-icon">
+                        <img src={store} alt="Store" />
+                      </div>
+                      <div className="detail-content">
+                        <span className="detail-label">Store</span>
+                        <span className="detail-value">{selectedCoupon.storeName?.storeName || selectedCoupon.storeInfo?.storeName}</span>
                       </div>
                     </div>
-                    <div className="pdf-image-container">
-                      <img
-                        src={`http://localhost:4000${selectedCoupon.image?.replace(/\\/g, "/")}`}
-                        alt={selectedCoupon.offerTitle?.highlight}
-                        className="pdf-coupon-image"
-                      />
+
+                    <div className="detail-item">
+                      <div className="detail-icon">
+                        <img src={location} alt="Location" />
+                      </div>
+                      <div className="detail-content">
+                        <span className="detail-label">Location</span>
+                        <span className="detail-value">
+                          {selectedCoupon.location?.city || selectedCoupon.storeName?.location?.city || selectedCoupon.storeInfo?.location?.city},
+                          {selectedCoupon.location?.district || selectedCoupon.storeName?.location?.district || selectedCoupon.storeInfo?.location?.district}
+                        </span>
+                      </div>
                     </div>
-                    <div className="pdf-details">
-                      <h3 className="pdf-title">{selectedCoupon.offerTitle?.highlight}</h3>
-                      {selectedCoupon.offerTitle?.normal && (
-                        <p className="pdf-subtitle">{selectedCoupon.offerTitle?.normal}</p>
-                      )}
-                      <div className="pdf-info">
-                        <p><strong>Store:</strong> {selectedCoupon.storeName?.storeName || selectedCoupon.storeInfo?.storeName}</p>
-                        <p><strong>Location:</strong> {selectedCoupon.location?.city || selectedCoupon.storeName?.location?.city || selectedCoupon.storeInfo?.location?.city}, {selectedCoupon.location?.district || selectedCoupon.storeName?.location?.district || selectedCoupon.storeInfo?.location?.district}</p>
-                        <p><strong>Category:</strong> {selectedCoupon.category || selectedCoupon.storeName?.category || selectedCoupon.storeInfo?.category}</p>
-                        <p><strong>Coupon Code:</strong> {selectedCoupon.couponCode}</p>
-                        <p><strong>Terms:</strong> {selectedCoupon.termsAndCondition}</p>
+
+                    <div className="detail-item">
+                      <div className="detail-icon">
+                        <img src={cate} alt="Category" />
+                      </div>
+                      <div className="detail-content">
+                        <span className="detail-label">Category</span>
+                        <span className="detail-value">{selectedCoupon.category || selectedCoupon.storeName?.category || selectedCoupon.storeInfo?.category}</span>
+                      </div>
+                    </div>
+
+                    <div className="detail-item">
+                      <div className="detail-icon">
+                        <i className="fas fa-clock"></i>
+                      </div>
+                      <div className="detail-content">
+                        <span className="detail-label">Expires</span>
+                        <span
+                          className="detail-value expiry-time"
+                          style={{ color: getExpiryColor(selectedCoupon.expiredDate) }}
+                        >
+                          {calculateExpiry(selectedCoupon.expiredDate)}
+                        </span>
                       </div>
                     </div>
                   </div>
 
-                  {/* Modal Content */}
-                  <div className="modal-header">
-                    <button className="modal-close-btn" onClick={() => setSelectedCoupon(null)}>
-                      <img src={cancel} alt="Close" />
+                  <div className="terms-section">
+                    <h4>Terms & Conditions</h4>
+                    <p>{selectedCoupon.termsAndCondition}</p>
+                  </div>
+
+                  <div className="modal-actions">
+                    <button
+                      className="whatsapp-share-btn"
+                      onClick={() => shareOnWhatsApp(selectedCoupon)}
+                    >
+                      <i className="fab fa-whatsapp"></i>
+                      Share on WhatsApp
                     </button>
-                    <div className="modal-badge">
-                      <span className={`plan-badge plan-${(selectedCoupon.plan || selectedCoupon.storeName?.plan || selectedCoupon.storeInfo?.plan || 'basic').toLowerCase()}`}>
-                        {selectedCoupon.plan || selectedCoupon.storeName?.plan || selectedCoupon.storeInfo?.plan || 'Basic'}
-                      </span>
-                    </div>
-                  </div>
 
-                  <div className="modal-body">
-                    <div className="modal-image-container">
-                      <img
-                        src={`http://localhost:4000${selectedCoupon.image?.replace(/\\/g, "/")}`}
-                        alt={selectedCoupon.offerTitle?.highlight}
-                        className="modal-coupon-image"
-                        onError={(e) =>
-                        (e.target.src =
-                          "https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?ixlib=rb-4.0.3&auto=format&fit=crop&w=500&q=80")
-                        }
-                      />
-                      <div className="image-overlay">
-                        <div className="coupon-code">
-                          Code: {selectedCoupon.couponCode}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="modal-details">
-                      <div className="offer-title">
-                        <h2>{selectedCoupon.offerTitle?.highlight}</h2>
-                        {selectedCoupon.offerTitle?.normal && (
-                          <p className="offer-subtitle">{selectedCoupon.offerTitle?.normal}</p>
-                        )}
-                      </div>
-
-                      <div className="detail-grid">
-                        <div className="detail-item">
-                          <div className="detail-icon">
-                            <img src={store} alt="Store" />
-                          </div>
-                          <div className="detail-content">
-                            <span className="detail-label">Store</span>
-                            <span className="detail-value">{selectedCoupon.storeName?.storeName || selectedCoupon.storeInfo?.storeName}</span>
-                          </div>
-                        </div>
-
-                        <div className="detail-item">
-                          <div className="detail-icon">
-                            <img src={location} alt="Location" />
-                          </div>
-                          <div className="detail-content">
-                            <span className="detail-label">Location</span>
-                            <span className="detail-value">
-                              {selectedCoupon.location?.city || selectedCoupon.storeName?.location?.city || selectedCoupon.storeInfo?.location?.city},
-                              {selectedCoupon.location?.district || selectedCoupon.storeName?.location?.district || selectedCoupon.storeInfo?.location?.district}
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className="detail-item">
-                          <div className="detail-icon">
-                            <img src={cate} alt="Category" />
-                          </div>
-                          <div className="detail-content">
-                            <span className="detail-label">Category</span>
-                            <span className="detail-value">{selectedCoupon.category || selectedCoupon.storeName?.category || selectedCoupon.storeInfo?.category}</span>
-                          </div>
-                        </div>
-
-                        <div className="detail-item">
-                          <div className="detail-icon">
-                            <i className="fas fa-clock"></i>
-                          </div>
-                          <div className="detail-content">
-                            <span className="detail-label">Expires</span>
-                            <span
-                              className="detail-value expiry-time"
-                              style={{ color: getExpiryColor(selectedCoupon.expiredDate) }}
-                            >
-                              {calculateExpiry(selectedCoupon.expiredDate)}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="terms-section">
-                        <h4>Terms & Conditions</h4>
-                        <p>{selectedCoupon.termsAndCondition}</p>
-                      </div>
-
-                      <div className="modal-actions">
-                        <button
-                          className="whatsapp-share-btn"
-                          onClick={() => shareOnWhatsApp(selectedCoupon)}
-                        >
-                          <i className="fab fa-whatsapp"></i>
-                          Share on WhatsApp
-                        </button>
-
-                        <button
-                          className="download-pdf-btn"
-                          onClick={() => downloadAsPDF(selectedCoupon)}
-                        >
-                          <i className="fas fa-download"></i>
-                          Download PDF
-                        </button>
-                      </div>
-                    </div>
+                    <button
+                      className="download-pdf-btn"
+                      onClick={() => handleDownloadWithEmail(selectedCoupon)}
+                    >
+                      <i className="fas fa-download"></i>
+                      Download PDF
+                    </button>
                   </div>
                 </div>
               </div>
-            )}
+            </div>
+          </div>
+        )}
 
+        {/* Email Verification Modal */}
+        {showEmailModal && (
+          <div className="email-modal-overlay">
+            <div className="email-modal-content">
+              <div className="email-modal-header">
+                <h3>Verify Your Email</h3>
+
+                <button className="email-modal-close" onClick={() => setShowEmailModal(false)}>
+                  ×
+                </button>
+              </div>
+
+              <div className="email-modal-body">
+                <p>To download this coupon, please verify your email address.</p>
+
+                <div className="email-input-group">
+                  <input
+                    type="email"
+                    value={emailInput}
+                    onChange={(e) => setEmailInput(e.target.value)}
+                    placeholder="Enter your email address"
+                    className="email-input"
+                  />
+
+                  {emailMessage && (
+                    <div className={`email-message ${isEmailError ? 'error' : 'success'}`}>
+                      {emailMessage}
+                    </div>
+                  )}
+                </div>
+
+                <div className="email-modal-actions">
+                  <button
+                    className="email-cancel-btn"
+                    onClick={() => setShowEmailModal(false)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    className="email-submit-btn"
+                    onClick={handleEmailSubmit}
+                    disabled={isCheckingEmail}
+                  >
+                    {isCheckingEmail ? 'Verifying...' : 'Verify Email'}
+                  </button>
+                </div>
+
+                {isEmailError && (
+                  <div className="email-register-prompt">
+                    <p>Don't have an account?</p>
+                    <button
+                      className="email-register-btn"
+                      onClick={() => {
+                        window.location.href = '/register';
+                      }}
+                    >
+                      Register Now
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         )}
       </div>
@@ -859,7 +978,7 @@ const CouponFilter = () => {
           width: 100%;
           height: 100%;
           object-fit: cover;
-          opacity:0.8;
+        
           transition: transform 0.3s ease;
         }
         
@@ -1342,71 +1461,62 @@ const CouponFilter = () => {
         }
 
         /* PDF Template Styles (hidden) */
-        .coupon-pdf-template {
-          width: 210mm;
-          padding: 20px;
-          background: white;
-        }
+       .coupon-pdf-template {
+  width: 210mm;
+  min-height: 297mm;
+  position: relative;
+  font-family: Arial, sans-serif;
+  background-color: white;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
 
-        .pdf-header {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          margin-bottom: 20px;
-          border-bottom: 2px solid #e5e7eb;
-          padding-bottom: 10px;
-        }
+   .pdf-content-container {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
 
-        .pdf-header h2 {
-          font-size: 24px;
-          color: #1f2937;
-          margin: 0;
-        }
+       .pdf-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 25px;
+    border-bottom: 2px solid #e63946;
+    padding-bottom: 15px;
+  }
 
-        .pdf-expiry {
-          font-size: 14px;
-          color: #ef4444;
-          font-weight: 600;
-        }
+  .pdf-image-container {
+  width: 100%;
+  height: 100%;
+  text-align: center;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
 
-        .pdf-image-container {
-          width: 100%;
-          height: 200px;
-          margin-bottom: 20px;
-        }
+.pdf-coupon-image {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
 
-        .pdf-coupon-image {
-          width: 100%;
-          height: 100%;
-          object-fit: contain;
-        }
+.pdf-header,
+.pdf-details,
+.pdf-title,
+.pdf-subtitle,
+.pdf-info,
+.pdf-expiry {
+  display: none !important;
+}
 
-        .pdf-details {
-          padding: 0 10px;
-        }
-
-        .pdf-title {
-          font-size: 20px;
-          color: #1f2937;
-          margin-bottom: 8px;
-        }
-
-        .pdf-subtitle {
-          font-size: 16px;
-          color: #6b7280;
-          margin-bottom: 16px;
-        }
-
-        .pdf-info p {
-          margin: 8px 0;
-          font-size: 14px;
-          color: #374151;
-        }
-
-        .pdf-info strong {
-          color: #1f2937;
-        }
-
+     
+      
+ 
+  
         /* Animations */
         @keyframes modalFadeIn {
           from { opacity: 0; }
@@ -1422,6 +1532,163 @@ const CouponFilter = () => {
             opacity: 1;
             transform: scale(1) translateY(0);
           }
+        }
+  /* Email Verification Modal Styles */
+        .email-modal-overlay {
+          position: fixed;
+          top: 0;
+          left: 0;
+          right: 0;
+          bottom: 0;
+          background: rgba(0, 0, 0, 0.7);
+          display: flex;
+          justify-content: center;
+          align-items: center;
+          z-index: 1000;
+          padding: 20px;
+        }
+
+        .email-modal-content {
+          background: white;
+          border-radius: 12px;
+          width: 100%;
+          max-width: 450px;
+          box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+          overflow: hidden;
+        }
+
+        .email-modal-header {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          padding: 20px;
+          border-bottom: 1px solid #eaeaea;
+        }
+
+        .email-modal-header h3 {
+          margin: 0;
+          font-size: 20px;
+          font-weight: 600;
+          color: #333;
+        }
+
+        .email-modal-close {
+          background: none;
+          border: none;
+          font-size: 24px;
+          cursor: pointer;
+          color: #999;
+          padding: 0;
+          width: 30px;
+          height: 30px;
+          border-radius: 50%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+
+        .email-modal-close:hover {
+          background: #f5f5f5;
+        }
+
+        .email-modal-body {
+          padding: 20px;
+        }
+
+        .email-modal-body p {
+          margin: 0 0 20px 0;
+          color: #666;
+          font-size: 16px;
+          line-height: 1.5;
+        }
+
+        .email-input-group {
+          margin-bottom: 20px;
+        }
+
+        .email-input {
+          width: 100%;
+          padding: 12px 15px;
+          border: 1px solid #ddd;
+          border-radius: 8px;
+          font-size: 16px;
+          box-sizing: border-box;
+          margin-bottom: 10px;
+        }
+
+        .email-message {
+          padding: 10px;
+          border-radius: 6px;
+          font-size: 14px;
+        }
+
+        .email-message.error {
+          background-color: #fee;
+          color: #c33;
+          border: 1px solid #fcc;
+        }
+
+        .email-message.success {
+          background-color: #efe;
+          color: #363;
+          border: 1px solid #cfc;
+        }
+
+        .email-modal-actions {
+          display: flex;
+          gap: 10px;
+          justify-content: flex-end;
+        }
+
+        .email-cancel-btn {
+          padding: 10px 20px;
+          background-color: #f5f5f5;
+          color: #333;
+          border: none;
+          border-radius: 6px;
+          cursor: pointer;
+          font-size: 14px;
+          font-weight: 500;
+        }
+
+        .email-submit-btn {
+          padding: 10px 20px;
+          background-color: #3498db;
+          color: white;
+          border: none;
+          border-radius: 6px;
+          cursor: pointer;
+          font-size: 14px;
+          font-weight: 500;
+        }
+
+        .email-submit-btn:disabled {
+          opacity: 0.7;
+          cursor: not-allowed;
+        }
+
+        .email-register-prompt {
+          margin-top: 20px;
+          padding: 15px;
+          background-color: #f9f9f9;
+          border-radius: 8px;
+          text-align: center;
+        }
+
+        .email-register-prompt p {
+          margin-bottom: 10px;
+          color: #666;
+        }
+
+        .email-register-btn {
+          padding: 10px 20px;
+          background-color: #2ecc71;
+          color: white;
+          border: none;
+          border-radius: 6px;
+          cursor: pointer;
+          font-size: 14px;
+          font-weight: 500;
         }
 
         /* Responsive Design */
@@ -1442,8 +1709,16 @@ const CouponFilter = () => {
           .offer-title h2 {
             font-size: 20px;
           }
+  .email-modal-content {
+            margin: 10px;
+          }
+          
+          .email-modal-actions {
+            flex-direction: column;
+          }
         }
       `}</style>
+
     </div>
   );
 };

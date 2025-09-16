@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import "./Navbar.css";
-import logo from "../assets/flip.png"; // replace with your logo path
+import logo from "../assets/navi1.png"; // replace with your logo path
 
 const Navbar = () => {
   const [isMobile, setIsMobile] = useState(false);
@@ -21,7 +21,7 @@ const Navbar = () => {
          <li><a href="/jobs">Jobs</a></li>    
         <li><a href="/contactus">Contact Us</a></li>
        
-        <li><a href="#" className="nav-signup">Sign Up</a></li>
+        <li><a href="/register" className="nav-signup">Sign Up</a></li>
       </ul>
 
       <div 

@@ -47,7 +47,7 @@ const StoreBrowser = () => {
   return (
     <div className="store-browser">
       <header className="store-browser-header">
-        <h1>Discover Local Stores</h1>
+        <h1>Explore & Shop</h1>
         <p>Explore unique shops, businesses, and services in your community</p>
 
         <div className="search-container">
@@ -62,7 +62,7 @@ const StoreBrowser = () => {
       </header>
 
       <div className="category-section">
-        <h2>Browse Store</h2>
+        
         <div className="categories">
           {categories.map((cat, idx) => (
             <button

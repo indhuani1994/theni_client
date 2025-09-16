@@ -18,7 +18,7 @@ export default function StayUpdated() {
     }
 
     try {
-      await axios.post("/api/subscribe", { email });
+      await axios.post("143f67ae57397fda61cf84f23b1e48e7-us20", { email });
       setStatus("Thank you for subscribing!");
       setEmail("");
     } catch (error) {

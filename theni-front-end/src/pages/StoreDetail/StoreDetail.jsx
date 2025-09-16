@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-
 import { useParams } from "react-router-dom"
-import './StoreDetail.css'; // Your CSS file
+import './StoreDetail.css';
 import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
@@ -14,7 +13,7 @@ import youtube from "../../assets/youtube.png"
 import twitter from "../../assets/twitter.png"
 import mail from "../../assets/mail.png"
 import insta from "../../assets/insta.jpg"
-
+import CouponCarousel from '../../Components/CouponCarousel';
 
 delete L.Icon.Default.prototype._getIconUrl;
 
@@ -24,10 +23,6 @@ L.Icon.Default.mergeOptions({
     shadowUrl: shadowUrl,
 });
 
-
-
-
-
 const StoreDetail = () => {
     const [store, setStore] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -35,11 +30,8 @@ const StoreDetail = () => {
     const [activeTab, setActiveTab] = useState('overview');
     const { id } = useParams()
 
-
     const servicesRef = useRef(null);
     const productsRef = useRef(null);
-
-
 
     useEffect(() => {
         const fetchStore = async () => {
@@ -51,16 +43,6 @@ const StoreDetail = () => {
                 const data = await response.json();
                 console.log(data)
 
-                // Geocode if latitude/longitude not present
-                if (!data.location.latitude || !data.location.longitude) {
-                    const geoRes = await fetch(`https://nominatim.openstreetmap.org/search?city=${data.location.city}&country=India&format=json`);
-                    const geoData = await geoRes.json();
-                    if (geoData.length > 0) {
-                        data.location.latitude = parseFloat(geoData[0].lat);
-                        data.location.longitude = parseFloat(geoData[0].lon);
-                    }
-                }
-
                 setStore(data);
             } catch (err) {
                 setError(err.message);
@@ -71,7 +53,6 @@ const StoreDetail = () => {
 
         fetchStore();
     }, [id]);
-
 
     useEffect(() => {
         const scrollInterval = setInterval(() => {
@@ -92,7 +73,7 @@ const StoreDetail = () => {
                     productsRef.current.scrollBy({ left: 200, behavior: "smooth" });
                 }
             }
-        }, 1000); // scroll every 1 second
+        }, 1000);
 
         return () => clearInterval(scrollInterval);
     }, []);
@@ -131,11 +112,91 @@ const StoreDetail = () => {
         );
     }
 
-    console.log()
+    const ProfileCard = () => (
+        <div className="profile-card-overview">
+            <div className="card-cover">
+                <img src={`http://localhost:4000/${store.coverImage}` || "default-cover.jpg"} alt="Cover" />
+                <div className="profile-img">
+                    <img src={`http://localhost:4000/${store.logoImage}` || "default-profile.jpg"} alt="Profile" />
+                </div>
+            </div>
 
+            <div className="added-by">
+                <span>Added By</span>
+                <h3>{store.addedByName}</h3>
+            </div>
 
+            <div className="contact-list">
+                {store.socialMediaLinks?.email && (
+                    <div className="contact-item">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M4 4H20C21.1 4 22 4.9 22 6V18C22 19.1 21.1 20 20 20H4C2.9 20 2 19.1 2 18V6C2 4.9 2.9 4 4 4Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                            <polyline points="22,6 12,13 2,6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                        <a href={`mailto:${store.socialMediaLinks.email}`}>
+                            {store.socialMediaLinks.email}
+                        </a>
+                    </div>
+                )}
+                {store.phoneNumber && (
+                    <div className="contact-item">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M22 16.92V19.92C22 20.51 21.39 21 20.92 21C9.11 21 1 12.89 1 1.08C1 0.61 1.49 0 2.08 0H5.08C5.67 0 6.18 0.51 6.18 1.08C6.18 3.21 6.7 5.28 7.68 7.16L6.9 7.94C5.12 11.28 8.72 14.88 12.06 13.1L12.84 12.32C14.72 13.3 16.79 13.82 18.92 13.82C19.49 13.82 20 14.33 20 14.92V16.92Z" fill="currentColor" />
+                        </svg>
+                        <a href={`tel:${store.phoneNumber}`}>{store.phoneNumber}</a>
+                    </div>
+                )}
+                {store.websiteLink && (
+                    <div className="contact-item">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="2" />
+                            <line x1="2" y1="12" x2="22" y2="12" stroke="currentColor" strokeWidth="2" />
+                            <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" stroke="currentColor" strokeWidth="2" />
+                        </svg>
+                        <a href={store.websiteLink} target="_blank" rel="noopener noreferrer">{store.websiteLink}</a>
+                    </div>
+                )}
+            </div>
 
-
+            <div className="social">
+                {store.socialMediaLinks?.facebook && (
+                    <div className="social-item">
+                        <a href={store.socialMediaLinks.facebook} className="facebook" target="_blank" rel="noopener noreferrer">
+                            <img src={facebook} alt="Facebook" />
+                        </a>
+                    </div>
+                )}
+                {store.socialMediaLinks?.instagram && (
+                    <div className="social-item">
+                        <a href={store.socialMediaLinks.instagram} className="instagram" target="_blank" rel="noopener noreferrer">
+                            <img src={insta} alt="Instagram" />
+                        </a>
+                    </div>
+                )}
+                {store.socialMediaLinks?.youtube && (
+                    <div className="social-item">
+                        <a href={store.socialMediaLinks.youtube} className="youtube" target="_blank" rel="noopener noreferrer">
+                            <img src={youtube} alt="YouTube" />
+                        </a>
+                    </div>
+                )}
+                {store.socialMediaLinks?.email && (
+                    <div className="social-item">
+                        <a href={`mailto:${store.socialMediaLinks.email}`} className="email">
+                            <img src={mail} alt="Email" />
+                        </a>
+                    </div>
+                )}
+                {store.socialMediaLinks?.twitter && (
+                    <div className="social-item">
+                        <a href={store.socialMediaLinks.twitter} className="twitter" target="_blank" rel="noopener noreferrer">
+                            <img src={twitter} alt="Twitter" />
+                        </a>
+                    </div>
+                )}
+            </div>
+        </div>
+    );
 
     return (
         <div className="store-detail-page">
@@ -150,73 +211,60 @@ const StoreDetail = () => {
 
                 <div className="container">
                     <div className="hero-content">
-                        {/* <button className="back-button" onClick={() => window.history.back()}>
-                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                <path d="M10 12L6 8L10 4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                            </svg>
-                            Back to Listings
-                        </button> */}
+                        {/* Store Header - Only show in Overview */}
+                        {activeTab === 'overview' && (
+                            <div className="store-header-card">
+                                <div className="store-logo-section">
+                                    {store.logoImage ? (
+                                        <img src={`http://localhost:4000/${store.logoImage}`} alt={store.storeName} className="store-logo" />
+                                    ) : (
+                                        <div className="store-logo-placeholder">
+                                            {store.storeName.charAt(0).toUpperCase()}
+                                        </div>
+                                    )}
+                                </div>
 
-
-                        <div className="store-header-card">
-                            <div className="store-logo-section">
-                                {store.logoImage ? (
-                                    <img src={`http://localhost:4000/${store.logoImage}`} alt={store.storeName} className="store-logo" />
-                                ) : (
-                                    <div className="store-logo-placeholder">
-                                        {store.storeName.charAt(0).toUpperCase()}
+                                <div className="store-info">
+                                    <div className="store-title-section">
+                                        <h1 className="store-name">{store.storeName}</h1>
+                                        <div className="store-meta">
+                                            <span className="category-badge">{store.category}</span>
+                                            <span className={`plan-badge plan-${store.plan.toLowerCase()}`}>
+                                                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                                                    <path d="M3.612 15.443c-.386.198-.824-.149-.746-.592l.83-4.73L.173 6.765c-.329-.314-.158-.888.283-.95l4.898-.696L7.538.792c.197-.39.73-.39.927 0l2.184 4.327 4.898.696c.441.062.612.636.283.95l-3.523 3.356.83 4.73c.078.443-.36.79-.746.592L8 13.187l-4.389 2.256z" />
+                                                </svg>
+                                                {store.plan}
+                                            </span>
+                                        </div>
                                     </div>
-                                )}
-                            </div>
 
-                            <div className="store-info">
-                                <div className="store-title-section">
-                                    <h1 className="store-name">{store.storeName}</h1>
-                                    <div className="store-meta">
-                                        <span className="category-badge">{store.category}</span>
-                                        <span className={`plan-badge plan-${store.plan.toLowerCase()}`}>
-                                            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
-                                                <path d="M3.612 15.443c-.386.198-.824-.149-.746-.592l.83-4.73L.173 6.765c-.329-.314-.158-.888.283-.95l4.898-.696L7.538.792c.197-.39.73-.39.927 0l2.184 4.327 4.898.696c.441.062.612.636.283.95l-3.523 3.356.83 4.73c.078.443-.36.79-.746.592L8 13.187l-4.389 2.256z" />
+                                    {store.location && (
+                                        <div className="location-info">
+                                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                                <path d="M12 2C8.13 2 5 5.13 5 9C5 14.25 12 22 12 22C12 22 19 14.25 19 9C19 5.13 15.87 2 12 2ZM12 11.5C10.62 11.5 9.5 10.38 9.5 9C9.5 7.62 10.62 6.5 12 6.5C13.38 6.5 14.5 7.62 14.5 9C14.5 10.38 13.38 11.5 12 11.5Z" fill="currentColor" />
                                             </svg>
-                                            {store.plan}
-                                        </span>
+                                            <span>{store.location.city}, {store.location.district} - {store.location.pincode}</span>
+                                        </div>
+                                    )}
+
+                                    <div className="action-buttons">
+                                        <button className="btn-primary">
+                                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                                <path d="M20 21C20 19.6044 20 18.9067 19.8278 18.3389C19.44 17.0605 18.4395 16.06 17.1611 15.6722C16.5933 15.5 15.8956 15.5 14.5 15.5H9.5C8.10444 15.5 7.40665 15.5 6.83886 15.6722C5.56045 16.06 4.56004 17.0605 4.17224 18.3389C4 18.9067 4 19.6044 4 21M16.5 7.5C16.5 9.98528 14.4853 12 12 12C9.51472 12 7.5 9.98528 7.5 7.5C7.5 5.01472 9.51472 3 12 3C14.4853 3 16.5 5.01472 16.5 7.5Z" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                                            </svg>
+                                            Contact Now
+                                        </button>
                                     </div>
-                                </div>
-
-                                {store.location && (
-                                    <div className="location-info">
-                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                            <path d="M12 2C8.13 2 5 5.13 5 9C5 14.25 12 22 12 22C12 22 19 14.25 19 9C19 5.13 15.87 2 12 2ZM12 11.5C10.62 11.5 9.5 10.38 9.5 9C9.5 7.62 10.62 6.5 12 6.5C13.38 6.5 14.5 7.62 14.5 9C14.5 10.38 13.38 11.5 12 11.5Z" fill="currentColor" />
-                                        </svg>
-                                        <span>{store.location.city}, {store.location.district} - {store.location.pincode}</span>
-                                    </div>
-                                )}
-
-                                <div className="action-buttons">
-                                    <button className="btn-primary">
-                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                            <path d="M20 21C20 19.6044 20 18.9067 19.8278 18.3389C19.44 17.0605 18.4395 16.06 17.1611 15.6722C16.5933 15.5 15.8956 15.5 14.5 15.5H9.5C8.10444 15.5 7.40665 15.5 6.83886 15.6722C5.56045 16.06 4.56004 17.0605 4.17224 18.3389C4 18.9067 4 19.6044 4 21M16.5 7.5C16.5 9.98528 14.4853 12 12 12C9.51472 12 7.5 9.98528 7.5 7.5C7.5 5.01472 9.51472 3 12 3C14.4853 3 16.5 5.01472 16.5 7.5Z" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                                        </svg>
-                                        Contact Now
-                                    </button>
-
-                                    <button className="btn-secondary">
-                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                            <path d="M12 21.35L10.55 20.03C5.4 15.36 2 12.28 2 8.5C2 5.42 4.42 3 7.5 3C9.24 3 10.91 3.81 12 5.09C13.09 3.81 14.76 3 16.5 3C19.58 3 22 5.42 22 8.5C22 12.28 18.6 15.36 13.45 20.04L12 21.35Z" fill="currentColor" />
-                                        </svg>
-                                        Save to Favorites
-                                    </button>
                                 </div>
                             </div>
-                        </div>
-
+                        )}
                     </div>
-
                 </div>
             </div>
 
             {/* Main Content */}
             <div className="main-content">
+
                 <div className='nav'>
                     <button
                         className={`tab-button ${activeTab === 'overview' ? 'active' : ''}`}
@@ -242,30 +290,25 @@ const StoreDetail = () => {
                     >
                         Gallery
                     </button>
-
                     <button
                         className={`tab-button ${activeTab === 'map' ? 'active' : ''}`}
                         onClick={() => setActiveTab('map')}
                     >
                         Map
                     </button>
-
-
                 </div>
 
                 <div className="container">
 
-                    <div className="content-layout">
-
+                    <div className={`content-layout ${activeTab !== 'overview' ? 'single-column' : ''}`}>
                         <div className="content-main">
-
-
-
-                            {/* Tab Content */}
                             <div className="tab-content">
                                 {/* ✅ Overview tab shows ALL */}
                                 {activeTab === "overview" && (
                                     <>
+                                        {/* Profile Card */}
+                                        <ProfileCard />
+
                                         {/* Description + Review */}
                                         <div className="content-card">
                                             <h3>Description</h3>
@@ -294,6 +337,9 @@ const StoreDetail = () => {
                                             )}
                                         </div>
 
+                                        {/* {coupons} */}
+                                        <CouponCarousel />
+
                                         {/* Services */}
                                         <div className="content-card">
                                             <h3>Our Services</h3>
@@ -303,36 +349,34 @@ const StoreDetail = () => {
                                                         <div key={index} className="mini-card">
                                                             <img src={`http://localhost:4000/${service.image}`} alt={service.name} />
                                                             <h4>{service.name}</h4>
-                                                            <p>{service.description}</p>
-                                                            {service.price && <span className="price">${service.price}</span>}
+                                                            <div
+                                                                className="service-description"
+                                                                dangerouslySetInnerHTML={{ __html: service.description }}
+                                                            ></div>
                                                         </div>
                                                     ))}
                                                 </div>
-
                                             ) : (
                                                 <div className="no-content"><p>No services available.</p></div>
                                             )}
                                         </div>
 
-
-
                                         {/* Products */}
                                         <div className="content-card">
                                             <h3>Our Products</h3>
                                             {store.products && store.products.length > 0 ? (
-                                                  <div className={store.products.length > 1 ? "card-carousel" : "single-card"}>
-    {store.products.map((product, index) => (
-      <div key={index} className="mini-card">
-        <img
-          src={`http://localhost:4000/${product.image}`}
-          alt={product.title}
-        />
-        <h4>{product.title}</h4>
-        <p>{product.description}</p>
-        
-      </div>
-    ))}
-  </div>
+                                                <div className={store.products.length > 1 ? "card-carousel" : "single-card"}>
+                                                    {store.products.map((product, index) => (
+                                                        <div key={index} className="mini-card">
+                                                            <img
+                                                                src={`http://localhost:4000/${product.image}`}
+                                                                alt={product.title}
+                                                            />
+                                                            <h4>{product.title}</h4>
+                                                            <p>{product.description}</p>
+                                                        </div>
+                                                    ))}
+                                                </div>
                                             ) : (
                                                 <div className="no-content"><p>No products available.</p></div>
                                             )}
@@ -353,12 +397,11 @@ const StoreDetail = () => {
                                                 <div className="no-content"><p>No gallery available.</p></div>
                                             )}
                                         </div>
+
                                         {store.location && store.location.latitude && store.location.longitude && (
                                             <div className="content-card" id='map'>
                                                 <h3>Location</h3>
-
                                                 <div className="map-container">
-                                                    {/* This would be replaced with an actual map component */}
                                                     <div style={{
                                                         height: '200px',
                                                         background: '#f1f5f9',
@@ -371,24 +414,15 @@ const StoreDetail = () => {
                                                             dangerouslySetInnerHTML={{ __html: store.location.maplink }}
                                                             style={{ width: '100%', height: '100%' }}
                                                         />
-
                                                     </div>
-
-
-
                                                 </div>
-
                                                 <div className="address-info" style={{ marginTop: '10px' }}>
                                                     {store.location.city}, {store.location.district} - {store.location.pincode}
                                                 </div>
                                             </div>
                                         )}
-
                                     </>
                                 )}
-
-
-
 
                                 {activeTab === "services" && (
                                     <div className="content-card">
@@ -402,7 +436,10 @@ const StoreDetail = () => {
                                                             alt={service.title}
                                                         />
                                                         <h4>{service.title}</h4>
-                                                        <p>{service.description}</p>
+                                                        <div
+                                                            className="service-description"
+                                                            dangerouslySetInnerHTML={{ __html: service.description }}
+                                                        ></div>
                                                     </div>
                                                 ))}
                                             </div>
@@ -413,10 +450,6 @@ const StoreDetail = () => {
                                         )}
                                     </div>
                                 )}
-
-
-
-
 
                                 {activeTab === "products" && (
                                     <div className="content-card">
@@ -431,7 +464,7 @@ const StoreDetail = () => {
                                                         />
                                                         <h4>{product.title}</h4>
                                                         <p>{product.description}</p>
-                                                        <span className="price">₹{product.price}</span>
+                                                        <span className="price">{product.price}</span>
                                                     </div>
                                                 ))}
                                             </div>
@@ -442,8 +475,6 @@ const StoreDetail = () => {
                                         )}
                                     </div>
                                 )}
-
-
 
                                 {activeTab === "gallery" && (
                                     <div className="content-card">
@@ -469,6 +500,7 @@ const StoreDetail = () => {
                                         )}
                                     </div>
                                 )}
+
                                 {activeTab === "map" && store.location && (
                                     <div className="content-card" id="map">
                                         <h3>Location</h3>
@@ -483,84 +515,12 @@ const StoreDetail = () => {
                                         </div>
                                     </div>
                                 )}
-
                             </div>
                         </div>
-
-
-
-
-
-                        {/* Sidebar */}
-                        <div className="sidebar-card">
-                            <div className="card-cover">
-                                <img src={`http://localhost:4000/${store.coverImage}` || "default-cover.jpg"} alt="Cover" />
-                                <div className="profile-img">
-                                    <img src={`http://localhost:4000/${store.logoImage}` || "default-profile.jpg"} alt="Profile" />
-                                </div>
-                            </div>
-
-                            <div className="added-by">
-                                <span>Added By</span>
-                                <h3>{store.addedByName}</h3>
-                            </div>
-
-                            <div className="contact-list">
-                                {store.socialMediaLinks?.email && (
-                                    <div className="contact-item">
-                                        <svg>...</svg>
-                                        <a href={`mailto:${store.socialMediaLinks.email}`}>
-                                            {store.socialMediaLinks.email}
-                                        </a>
-                                    </div>
-                                )}
-                                {store.phoneNumber && (
-                                    <div className="contact-item">
-                                        <svg>...</svg>
-                                        <a href={`tel:${store.phoneNumber}`}>{store.phoneNumber}</a>
-                                    </div>
-                                )}
-                                {store.websiteLink && (
-                                    <div className="contact-item">
-                                        <svg>...</svg>
-                                        <a href={store.websiteLink} target="_blank">{store.websiteLink}</a>
-                                    </div>
-                                )}
-                            </div>
-
-                            <div className="social">
-                                {store.socialMediaLinks?.facebook && (
-                                    <div className="social-item">
-                                        <a href={store.socialMediaLinks.facebook} className="facebook"><img src={facebook} alt="" srcset="" /></a>
-                                    </div>
-                                )}
-                                {store.socialMediaLinks?.instagram && (
-                                    <div className="social-item">
-                                        <a href={store.socialMediaLinks.instagram} className="instagram"><img src={insta} alt="" srcset="" /></a>
-                                    </div>
-                                )}
-                                {store.socialMediaLinks?.youtube && (
-                                    <div className="social-item">
-                                        <a href={store.socialMediaLinks.youtube} className="youtube"><img src={youtube} alt="" srcset="" /></a>
-                                    </div>
-                                )}
-                                {store.socialMediaLinks?.email && (
-                                    <div className="social-item">
-                                        <a href={store.socialMediaLinks.email} className="whatsapp"><img src={mail} alt="" srcset="" /></a>
-                                    </div>
-                                )}
-                                {store.socialMediaLinks?.twitter && (
-                                    <div className="social-item">
-                                        <a href={store.socialMediaLinks.twitter} className="whatsapp"><img src={twitter} alt="" srcset="" /></a>
-                                    </div>
-                                )}
-                            </div>
-
-                        </div>
-
                     </div>
                 </div>
             </div>
+
         </div>
     );
 };

@@ -221,7 +221,7 @@ export default function TopOffersMarquee() {
                             <div key={coupon._id + "-" + index} className="offer-card">
                                 <div className="offer-image-container">
                                     <img
-                                        src={`http://localhost:4000${coupon.image.replace(/\\/g, "/")}`}
+                                        src={`http://localhost:4000${coupon.addsPoster?.replace(/\\/g, "/")}`}
                                         alt={coupon.offerTitle?.highlight || "Offer"}
                                         className="offer-image"
                                     />
